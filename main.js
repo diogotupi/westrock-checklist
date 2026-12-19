@@ -1,6 +1,6 @@
 const initial = [
   "Caixa stahner", "Bolsa de cabos", "Mesa de som", "Pedestal da caixa",
-  "Pedestal do diogo", "Pedestal do daniel", "Pedestal do markinho", "Chapéus"
+  "Pedestal do diogo", "Pedestal do daniel", "Pedestal do markinho", "Chapéus", "Sub"
 ];
 const paths = {
   copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>',
@@ -24,7 +24,7 @@ const paths = {
 };
 const icon = key => `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24">${paths[key]}</svg>`;
 function symbol(name){
-  const key = [/pedestal da caixa/i,/pedestal/i,/caixa/i,/bolsa/i,/mesa/i,/chapéu/i].findIndex(re=>re.test(name));
+  const key = [/pedestal da caixa/i,/pedestal/i,/caixa|^sub$/i,/bolsa/i,/mesa/i,/chapéu/i].findIndex(re=>re.test(name));
   return `<span class="symbol">${icon(['stand','mic','speaker','bag','mixer','hat'][key] || 'box')}</span>`;
 }
 const escapeText = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -34,8 +34,14 @@ const dialog = document.querySelector('dialog');
 const inside = dialog.firstElementChild;
 const warning = document.querySelector('#warning');
 const key = 'showcheck.v1';
-let state = {items:initial, answers:[], history:[]};
+let state = {items:initial, answers:[], history:[], subAdded:true};
 try {state = JSON.parse(localStorage.getItem(key)) || state} catch {warning.hidden=false}
+// Append once so saved answers keep their original item positions.
+if(!state.subAdded){
+  if(!state.items.some(item=>/^sub$/i.test(item.trim())))state.items.push('Sub');
+  state.subAdded=true;
+  save();
+}
 function save(){
   try {localStorage.setItem(key, JSON.stringify(state))} catch {warning.hidden=false}
 }
@@ -104,13 +110,23 @@ function answer(yes){
   step();
 }
 
+const cableGroup='Cabos retirados da bolsa';
 const groups=[
   ['Daniel','O que vai do Daniel?', ['Ampli','Guitarra','Pedaleira']],
   ['Diogo','Tem algo do Diogo pra levar?', ['Violão','Caixa de som SR88','Mala']],
   ['Markinho','Algo do Markinho?', ['Ampli','Baixo']],
-  ['Cabos retirados da bolsa','Tirou algum cabo da bolsa?', ['AC','Mini P10','P10','XLR']],
+  [cableGroup,'Tirou algum cabo da bolsa?', ['AC','Mini P10','P10','XLR']],
   ['Divulgação','Alguma coisa extra?', ['Crachá','Flyers','Material de divulgação específico']]
 ];
+function cableQuestion(cable,current){
+  const answer=current.cableReturns?.[cable];
+  return `<fieldset class="cable" data-cable="${cable}" hidden disabled>
+    <legend><strong>${cable}</strong> · Já colocou de volta na bolsa?</legend>
+    <div class="chips">${['Sim','Não'].map(value=>`<label>
+      <input type="radio" required name="return-${cable}" value="${value}" ${value===answer?'checked':''}>${value}
+    </label>`).join('')}</div>
+  </fieldset>`;
+}
 function reminders(editing=false){
   const current=(editing?state.history[0].extras:state.extras) || {};
   page(`<section class="flow extras">
@@ -122,19 +138,33 @@ function reminders(editing=false){
       ${groups.map(([key,title,options],n)=>`<div class="group" role="group" aria-labelledby="g${n}">
         <h2 id="g${n}">${title}</h2>
         <div class="chips">${options.map(option=>`<label><input type="checkbox" name="${key}" value="${option}" ${current[key]?.includes(option)?'checked':''}>${option}</label>`).join('')}</div>
+        ${key===cableGroup?options.map(c=>cableQuestion(c,current)).join(''):''}
       </div>`).join('')}
       <label for="notes">Outros itens ou detalhes</label>
       <input id="notes" name="notes" maxlength="180" value="${escapeText(current.notes || '')}" placeholder="Ex. banner da turnê (opcional)">
       <button class="primary">${editing?'Salvar alterações':'Finalizar e gerar relatório'} ${icon('arrow')}</button>
     </form></section>`);
   const form=main.querySelector('form');
+  function updateQuestions(){
+    const selected=new FormData(form).getAll(cableGroup);
+    for(const field of form.querySelectorAll('.cable')){
+      const inactive=!selected.includes(field.dataset.cable);
+      field.hidden=field.disabled=inactive;
+      if(inactive)for(const radio of field.elements)radio.checked=false;
+    }
+  }
+  updateQuestions();
   function read(){
     const data=new FormData(form);
     const extras={notes:data.get('notes')};
     for(const [name] of groups) extras[name]=data.getAll(name);
+    extras.cableReturns=Object.fromEntries(extras[cableGroup].map(c=>[c,data.get('return-'+c)]));
     return extras;
   }
-  if(!editing)form.oninput=()=>{state.extras=read();save()};
+  form.oninput=e=>{
+    if(e.target.name===cableGroup)updateQuestions();
+    if(!editing){state.extras=read();save()}
+  };
   form.onsubmit=e=>{
     e.preventDefault();
     const extras=read();

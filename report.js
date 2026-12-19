@@ -1,3 +1,8 @@
+function cableAlerts(extras){
+  return (extras?.[cableGroup] || []).filter(c=>extras.cableReturns?.[c]==='Não')
+    .map(c=>'Lembrar de pegar o cabo '+c);
+}
+
 // Lay out at a fixed width so the PNG is identical on phones and desktops.
 async function renderPng(entry){
   await Promise.all([document.fonts.load('40px Archivo'),document.fonts.load('700 36px DM')]);
@@ -26,6 +31,8 @@ async function renderPng(entry){
   }
   const rows=[];
   function section(title){rows.push({title,height:96})}
+  const alerts=cableAlerts(entry.extras);
+  if(alerts.length)rows.push({alerts,height:52*alerts.length+54});
   section('Itens principais');
   entry.items.forEach((name,i)=>{
     const label=lines(name,565,'700 36px DM');
@@ -35,7 +42,10 @@ async function renderPng(entry){
     section('Lembretes do show');
     const extras=entry.extras;
     for(const [name] of groups){
-      const value=extras[name]?.join(', ');
+      const value=extras[name]?.map(item=>{
+        if(name!==cableGroup || !extras.cableReturns?.[item])return item;
+        return item+(extras.cableReturns[item]==='Sim'?' (devolvido)':' (pendente)');
+      }).join(', ');
       if(value){
         const label=lines(name+' — '+value,835,'600 34px DM');
         rows.push({label,height:44*label.length+28});
@@ -77,7 +87,10 @@ async function renderPng(entry){
   let y=218+titleHeight;
   for(const row of rows){
     const mid=y+row.height/2;
-    if(row.title){
+    if(row.alerts){
+      rect(48,y+22,904,row.height-30,'#b81929',18);
+      row.alerts.forEach((alert,i)=>text('!   '+alert,80,y+61+i*52,'800 39px DM','white'));
+    }else if(row.title){
       text(row.title,54,mid+4,'40px Archivo');
     }else{
       const main=typeof row.yes==='boolean';
@@ -112,7 +125,9 @@ async function showReport(root,entry){
     if(!root.isConnected)return;
     const name='westrock-check-'+entry.date+'.png';
     const img=new Image();
-    img.alt='Relatório de '+(entry.showName?entry.showName+' • ':'')+date(entry)+'. '+entry.items.map((item,i)=>item+' — '+(entry.answers[i]?'Peguei':'Não se aplica')).join('. ')+'. '+Object.entries(entry.extras||{}).filter(([,v])=>v.length).map(([k,v])=>(k==='notes'?'Outros':k)+' — '+(Array.isArray(v)?v.join(', '):v)).join('. ');
+    img.alt='Relatório de '+(entry.showName?entry.showName+' • ':'')+date(entry)+'. '+
+      [...cableAlerts(entry.extras),...entry.items.map((item,i)=>item+' — '+(entry.answers[i]?'Peguei':'Não se aplica'))].join('. ')+'. '+
+      Object.entries(entry.extras||{}).filter(([k,v])=>k!=='cableReturns' && v.length).map(([k,v])=>(k==='notes'?'Outros':k)+' — '+(Array.isArray(v)?v.join(', '):v)).join('. ');
     const reader=new FileReader();
     reader.onload=()=>{img.src=reader.result};
     reader.readAsDataURL(blob);
