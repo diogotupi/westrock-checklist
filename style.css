@@ -118,3 +118,37 @@ h2{font-size:17px}
 .count{font-size:11px}
 .grid{grid-template-columns:1fr}
 }
+[hidden]{display:none!important}
+.extras .intro{margin:12px 0 20px;padding:26px;text-align:left;align-items:start}
+.extras h1{font-size:clamp(32px,6vw,46px)}
+.extras .intro p{margin:10px 0 0;max-width:none;font-size:16px}
+.group{background:white;padding:17px 19px;margin-bottom:12px;border:1px solid var(--border);border-radius:16px}
+.group h2{font-size:19px;letter-spacing:-.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips label{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;cursor:pointer;background:var(--paper);padding:10px 13px;border:1px solid var(--border);border-radius:12px}
+.chips label:has(:checked){background:var(--tint);border-color:var(--orange)}
+.chips input{margin:0;accent-color:var(--ink);width:18px;height:18px;flex:none}
+.extras form>label{display:block;font-weight:700;margin:20px 0 8px}
+#notes{width:100%;padding:14px;border-radius:12px;border:1px solid var(--border)}
+.extras form button{margin-top:18px;width:100%}
+.summary>p{font-size:16px;color:#66655d}
+.tools,.review{display:flex;gap:10px;margin:22px 0 12px}
+.tools button{padding:0 14px;min-height:52px;gap:8px;font-size:16px}
+.tools button:not(.share){flex:1}
+.report img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--border)}
+.report p{font-size:15px;text-align:center;margin-bottom:14px;color:#285442}
+.review{margin:12px 0 24px}
+@media(max-width:650px){
+.brand{font-size:clamp(16px,5vw,21px);letter-spacing:-1.2px}
+.brand svg{width:26px}
+header{gap:5px}
+.tools{gap:6px}
+.tools button{font-size:14px;padding:0 7px;gap:5px;line-height:1.1}
+.tools button .icon{width:18px}
+.group{padding:14px}
+.chips label{font-size:14px;padding:10px}
+}
+@media(max-width:370px){
+.outline{padding:0 8px}
+.tools .share{width:36px}
+}

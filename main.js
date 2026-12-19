@@ -3,6 +3,9 @@ const initial = [
   "Pedestal do diogo", "Pedestal do daniel", "Pedestal do markinho", "Chapéus"
 ];
 const paths = {
+  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>',
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  share:'<path d="M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3"/>',
   speaker:'<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="15" r="4"/><path d="M12 15h.01"/>',
   bag:'<path d="M8 7V5q0-2 2-2h4q2 0 2 2v2M5 7h14q2 0 2 2l1 9q0 2-2 2H4q-2 0-2-2l1-9q0-2 2-2ZM3 11h18M7 11v3M5 20l1-9m13 9-1-9"/>',
   mixer:'<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 7v4m0 3v3m5-10v7m0 3v.1M17 7v2m0 3v5M5.5 12h3m2 3h3m2-5h3"/>',
@@ -57,6 +60,7 @@ function home(){
   </section>`);
 }
 function step(){
+  if(state.answers.length===state.items.length)return reminders();
   const i=state.answers.length, total=state.items.length, name=state.items[i];
   page(`<section class="flow">
     <div class="line"><button class="plain" data-do="back">${icon('back')}Voltar</button>
@@ -69,13 +73,55 @@ function step(){
 }
 function answer(yes){
   state.answers.push(yes);
-  if(state.answers.length===state.items.length){
-    state.history.unshift({items:state.items,answers:state.answers,date:Date.now()});
-    state.history=state.history.slice(0,50);
-    state.answers=[];
+  save();
+  step();
+}
+
+const groups=[
+  ['Daniel','O que vai do Daniel?', ['Ampli','Guitarra','Pedaleira']],
+  ['Diogo','Tem algo do Diogo pra levar?', ['Violão','Caixa de som SR88','Mala']],
+  ['Markinho','Algo do Markinho?', ['Ampli','Baixo']],
+  ['Cabos retirados da bolsa','Tirou algum cabo da bolsa?', ['AC','Mini P10','P10','XLR']],
+  ['Divulgação','Alguma coisa extra?', ['Crachá','Flyers','Material de divulgação específico']]
+];
+function reminders(editing=false){
+  const current=(editing?state.history[0].extras:state.extras) || {};
+  page(`<section class="flow extras">
+    <div class="line"><button class="plain" data-do="${editing?'summary':'back'}">${icon('back')}${editing?'Cancelar':'Voltar'}</button>
+    ${editing?'':`<button class="plain" data-do="home">Pausar ${icon('close')}</button>`}</div>
+    <div class="hero intro"><h1>Lembretes finais</h1>
+    <p>Marque só o que vai neste show e os cabos que tirou da bolsa. Se nada se aplicar, é só finalizar.</p></div>
+    <form>
+      ${groups.map(([key,title,options],n)=>`<div class="group" role="group" aria-labelledby="g${n}">
+        <h2 id="g${n}">${title}</h2>
+        <div class="chips">${options.map(option=>`<label><input type="checkbox" name="${key}" value="${option}" ${current[key]?.includes(option)?'checked':''}>${option}</label>`).join('')}</div>
+      </div>`).join('')}
+      <label for="notes">Outros itens ou detalhes</label>
+      <input id="notes" name="notes" maxlength="180" value="${escapeText(current.notes || '')}" placeholder="Ex. banner da turnê (opcional)">
+      <button class="primary">${editing?'Salvar alterações':'Finalizar e gerar relatório'} ${icon('arrow')}</button>
+    </form></section>`);
+  const form=main.querySelector('form');
+  function read(){
+    const data=new FormData(form);
+    const extras={notes:data.get('notes')};
+    for(const [name] of groups) extras[name]=data.getAll(name);
+    return extras;
+  }
+  if(!editing)form.oninput=()=>{state.extras=read();save()};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const extras=read();
+    extras.notes=extras.notes.trim();
+    if(editing)state.history[0].extras=extras;
+    else{
+      state.history.unshift({items:state.items,answers:state.answers,extras,date:Date.now()});
+      state.history=state.history.slice(0,50);
+      state.answers=[];
+      delete state.extras;
+    }
     save();
     summary();
-  } else {save();step()}
+  };
 }
 function stats(entry){
   const n=entry.answers.filter(Boolean).length;
@@ -90,8 +136,13 @@ function results(entry, editable=false){
 }
 function summary(){
   const entry=state.history[0];
-  page(`<section class="flow summary"><h1>Checagem concluída!</h1><p>${stats(entry)}</p>
-    ${results(entry,true)}<button class="primary" data-do="home">Voltar ao início ${icon('arrow')}</button></section>`);
+  page(`<section class="flow summary"><h1>Checagem concluída!</h1>
+    <p>Copie o relatório e cole no grupo do WhatsApp.</p>
+    <div class="report"></div>
+    <div class="line review"><button class="plain" data-do="review">${icon('edit')} Itens principais</button>
+    <button class="plain" data-do="extras">${icon('edit')} Lembretes</button></div>
+    <button class="secondary" data-do="home">Voltar ao início ${icon('arrow')}</button></section>`);
+  showReport(main.querySelector('.report'),entry);
 }
 function modal(title,html){
   inside.innerHTML=`<div class="line"><h2 id="title">${title}</h2><button class="square" data-do="close" aria-label="Fechar">${icon('close')}</button></div>`+html;
@@ -127,7 +178,11 @@ document.addEventListener('click',e=>{
     case 'back': if(state.answers.length){state.answers.pop();save();step()}else home();break;
     case 'yes': case 'no': if(e.detail<2)answer(btn.dataset.do==='yes');break;
     case 'history': historyList();break;
-    case 'view': modal(date(state.history[i]),results(state.history[i])+'<button class="plain" data-do="history">Voltar ao histórico</button>');break;
+    case 'view': modal(date(state.history[i]),'<div class="report"></div><button class="plain" data-do="history">Voltar ao histórico</button>');
+      showReport(inside.querySelector('.report'),state.history[i]);break;
+    case 'summary': summary();break;
+    case 'extras': reminders(true);break;
+    case 'review': modal('Itens principais',results(state.history[0],true));break;
     case 'change': {
       const entry=state.history[0];
       modal(escapeText(entry.items[i]),`<div class="actions"><button class="primary" data-do="correct" data-index="${i}">${entry.answers[i]?'Não se aplica':'Peguei'}</button><button class="secondary" data-do="close">Cancelar</button></div>`);
@@ -135,7 +190,7 @@ document.addEventListener('click',e=>{
     }
     case 'correct': state.history[0].answers[i]=!state.history[0].answers[i];save();dialog.close();summary();break;
     case 'reset': modal('Reiniciar checagem?','<p class="muted">Você vai perder as respostas desta checagem.</p><div class="actions"><button class="secondary" data-do="close">Cancelar</button><button class="primary" data-do="clear">Reiniciar</button></div>');break;
-    case 'clear': state.answers=[];save();dialog.close();home();break;
+    case 'clear': delete state.extras;state.answers=[];save();dialog.close();home();break;
     case 'edit': edit();break;
     case 'add': {
       const fields=inside.querySelector('#fields');
