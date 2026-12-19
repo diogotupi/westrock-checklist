@@ -59,10 +59,37 @@ function home(){
     <ul class="grid">${items.map(name=>`<li class="tile">${symbol(name)}${escapeText(name)}</li>`).join('')}</ul>
   </section>`);
 }
+function askShowName(target, next, editing=false){
+  modal('Nome do show',`<form class="show-form">
+    <input id="show-name" aria-label="Nome do show" required maxlength="80" autofocus
+      placeholder="Ex. Show na Trip" value="${escapeText(target.showName || '')}">
+    <p class="muted">Esse nome vai aparecer no relatório e no histórico.</p>
+    <button class="primary">${editing?'Salvar nome':'Continuar'} ${icon(editing?'check':'arrow')}</button>
+  </form>`);
+  const field=inside.querySelector('#show-name');
+  field.focus();
+  field.oninput=()=>field.setCustomValidity('');
+  field.form.onsubmit=e=>{
+    e.preventDefault();
+    if(!field.value.trim()){
+      field.setCustomValidity('Digite o nome do show.');
+      field.reportValidity();
+      return;
+    }
+    target.showName=field.value.trim();
+    save();
+    dialog.close();
+    next();
+  };
+}
+function showLabel(entry,action){
+  return `<button class="plain show-label" data-do="${action}" aria-label="Editar nome do show"><span>${escapeText(entry.showName)}</span>${icon('edit')}</button>`;
+}
 function step(){
   if(state.answers.length===state.items.length)return reminders();
   const i=state.answers.length, total=state.items.length, name=state.items[i];
   page(`<section class="flow">
+    ${showLabel(state,'rename')}
     <div class="line"><button class="plain" data-do="back">${icon('back')}Voltar</button>
     <strong>Item ${i+1} de ${total}</strong><button class="plain" data-do="home">${i?'Pausar':'Sair'}${icon('close')}</button></div>
     <progress aria-label="Itens conferidos" value="${i}" max="${total}"></progress>
@@ -114,7 +141,8 @@ function reminders(editing=false){
     extras.notes=extras.notes.trim();
     if(editing)state.history[0].extras=extras;
     else{
-      state.history.unshift({items:state.items,answers:state.answers,extras,date:Date.now()});
+      state.history.unshift({showName:state.showName,items:state.items,answers:state.answers,extras,date:Date.now()});
+      delete state.showName;
       state.history=state.history.slice(0,50);
       state.answers=[];
       delete state.extras;
@@ -137,6 +165,7 @@ function results(entry, editable=false){
 function summary(){
   const entry=state.history[0];
   page(`<section class="flow summary"><h1>Checagem concluída!</h1>
+    ${showLabel(entry,'rename-report')}
     <p>Copie o relatório e cole no grupo do WhatsApp.</p>
     <div class="report"></div>
     <div class="line review"><button class="plain" data-do="review">${icon('edit')} Itens principais</button>
@@ -151,7 +180,10 @@ function modal(title,html){
 }
 const date = entry=>new Date(entry.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
 function historyList(){
-  modal('Histórico',state.history.length?state.history.map((entry,i)=>`<div class="row"><div><strong>${date(entry)}</strong><br><small>${stats(entry)}</small></div><button class="plain" data-do="view" data-index="${i}">Ver ${icon('arrow')}</button></div>`).join(''):'<p class="muted">As checagens concluídas vão aparecer aqui.</p>');
+  modal('Histórico',state.history.length?state.history.map((entry,i)=>`<div class="row"><div>
+    <strong>${escapeText(entry.showName || date(entry))}</strong><br>
+    ${entry.showName?`<small>${date(entry)}</small><br>`:''}
+    <small>${stats(entry)}</small></div><button class="plain" data-do="view" data-index="${i}">Ver ${icon('arrow')}</button></div>`).join(''):'<p class="muted">As checagens concluídas vão aparecer aqui.</p>');
 }
 function field(name){
   return `<div class="row">${symbol(name)}<input aria-label="Nome do item" maxlength="80" required pattern=".*\\S.*" value="${escapeText(name)}" placeholder="Nome do item"><button type="button" class="square" data-do="remove" aria-label="Excluir item">${icon('trash')}</button></div>`;
@@ -174,7 +206,9 @@ document.addEventListener('click',e=>{
   switch(btn.dataset.do){
     case 'home': home();break;
     case 'close': dialog.close();break;
-    case 'step': step();break;
+    case 'step': if(state.answers.length && state.showName)step();else askShowName(state,step);break;
+    case 'rename': askShowName(state,step,true);break;
+    case 'rename-report': askShowName(state.history[0],summary,true);break;
     case 'back': if(state.answers.length){state.answers.pop();save();step()}else home();break;
     case 'yes': case 'no': if(e.detail<2)answer(btn.dataset.do==='yes');break;
     case 'history': historyList();break;
@@ -190,7 +224,7 @@ document.addEventListener('click',e=>{
     }
     case 'correct': state.history[0].answers[i]=!state.history[0].answers[i];save();dialog.close();summary();break;
     case 'reset': modal('Reiniciar checagem?','<p class="muted">Você vai perder as respostas desta checagem.</p><div class="actions"><button class="secondary" data-do="close">Cancelar</button><button class="primary" data-do="clear">Reiniciar</button></div>');break;
-    case 'clear': delete state.extras;state.answers=[];save();dialog.close();home();break;
+    case 'clear': delete state.showName;delete state.extras;state.answers=[];save();dialog.close();home();break;
     case 'edit': edit();break;
     case 'add': {
       const fields=inside.querySelector('#fields');

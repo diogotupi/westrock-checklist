@@ -47,7 +47,10 @@ async function renderPng(entry){
     }
     if(rows.at(-1).title)rows.push({label:['Nenhum extra marcado'],height:76});
   }
-  const height=rows.reduce((h,row)=>h+row.height,322);
+  const titleFont='800 44px DM';
+  const titleLines=entry.showName?lines(entry.showName,890,titleFont):[];
+  const titleHeight=titleLines.length*54;
+  const height=rows.reduce((h,row)=>h+row.height,322+titleHeight);
   const scale=Math.min(1,12000/height);
   canvas.width=Math.round(1000*scale);
   canvas.height=Math.ceil(height*scale);
@@ -65,12 +68,13 @@ async function renderPng(entry){
     ctx.fillText(value,x,y);
   }
   rect(0,0,1000,height,'#f8f7f3');
-  rect(0,0,1000,218,orange);
+  rect(0,0,1000,218+titleHeight,orange);
   [22,48,70,42,20].forEach((h,i)=>rect(52+i*15,78-h/2,9,h,ink,5));
   text('Westrock Check',146,81,'52px Archivo');
-  text(new Date(entry.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),56,160,'700 32px DM');
-  text('CHECAGEM CONCLUÍDA',601,160,'800 29px DM');
-  let y=218;
+  titleLines.forEach((line,i)=>text(line,56,150+i*54,titleFont));
+  text(new Date(entry.date).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),56,160+titleHeight,'700 32px DM');
+  text('CHECAGEM CONCLUÍDA',601,160+titleHeight,'800 29px DM');
+  let y=218+titleHeight;
   for(const row of rows){
     const mid=y+row.height/2;
     if(row.title){
@@ -108,7 +112,7 @@ async function showReport(root,entry){
     if(!root.isConnected)return;
     const name='westrock-check-'+entry.date+'.png';
     const img=new Image();
-    img.alt='Relatório de '+date(entry)+'. '+entry.items.map((item,i)=>item+' — '+(entry.answers[i]?'Peguei':'Não se aplica')).join('. ')+'. '+Object.entries(entry.extras||{}).filter(([,v])=>v.length).map(([k,v])=>(k==='notes'?'Outros':k)+' — '+(Array.isArray(v)?v.join(', '):v)).join('. ');
+    img.alt='Relatório de '+(entry.showName?entry.showName+' • ':'')+date(entry)+'. '+entry.items.map((item,i)=>item+' — '+(entry.answers[i]?'Peguei':'Não se aplica')).join('. ')+'. '+Object.entries(entry.extras||{}).filter(([,v])=>v.length).map(([k,v])=>(k==='notes'?'Outros':k)+' — '+(Array.isArray(v)?v.join(', '):v)).join('. ');
     const reader=new FileReader();
     reader.onload=()=>{img.src=reader.result};
     reader.readAsDataURL(blob);

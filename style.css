@@ -152,3 +152,11 @@ header{gap:5px}
 .outline{padding:0 8px}
 .tools .share{width:36px}
 }
+.show-form{margin-top:16px}
+.show-form input{width:100%;border:1px solid #cecdc6;border-radius:12px;padding:14px;background:white}
+.show-form input:focus{outline:2px solid var(--orange);outline-offset:1px}
+.show-form p{font-size:15px;margin:14px 0 22px}
+.show-form button{width:100%}
+.show-label{display:flex;max-width:100%;margin:0 auto 10px;font-size:18px;letter-spacing:-.4px}
+.show-label span{overflow-wrap:anywhere}
+.show-label .icon{width:16px;color:#67665e}
